@@ -21,10 +21,13 @@ jobs:
           repository: Maddu-dev/retail-deployment-agent     # prompts + standards live here
       - id: prompt
         run: |
+          set -euo pipefail
+          test -s prompts/pr-review-system.md || { echo "::error file=prompts/pr-review-system.md::missing or empty"; exit 1; }
+          DELIM="PROMPT_DELIM_$(date +%s)"
           {
-            echo "SYSTEM_PROMPT<<EOF"
+            printf 'SYSTEM_PROMPT<<%s\n' "$DELIM"
             cat prompts/pr-review-system.md
-            echo "EOF"
+            printf '\n%s\n' "$DELIM"
           } >> "$GITHUB_OUTPUT"
       - uses: actions/ai-inference@v1
         id: ai
