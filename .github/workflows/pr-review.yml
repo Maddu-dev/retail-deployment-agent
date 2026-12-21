@@ -1,0 +1,43 @@
+name: pr-review        # reusable: called by service repos
+on:
+  workflow_call:
+    inputs:
+      diff:
+        required: true
+        type: string
+      standards-path:
+        type: string
+        default: standards/retail-app.md
+
+permissions:
+  models: read
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Maddu-dev/retail-deployment-agent     # prompts + standards live here
+      - id: prompt
+        run: |
+          {
+            echo "SYSTEM_PROMPT<<EOF"
+            cat prompts/pr-review-system.md
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/ai-inference@v1
+        id: ai
+        with:
+          model: ${{ vars.REVIEW_MODEL || 'openai/gpt-4o' }}
+          system-prompt: ${{ steps.prompt.outputs.SYSTEM_PROMPT }}
+          prompt: |
+            Repo standards: ${{ inputs.standards-path }}
+            Diff (possibly truncated):
+            ${{ inputs.diff }}
+            Produce: summary, risk flags, standard violations. Comment-only tone.
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const body = `## AI Review\n\n${{ steps.ai.outputs.response }}\n\n---\n*Advisory only — human review decides.*`
+            await github.rest.pulls.createReview({...context.repo, pull_number: context.issue.number, event: 'COMMENT', body})
