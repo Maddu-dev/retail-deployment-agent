@@ -52,11 +52,15 @@ jobs:
               { role: "user",   content: ("Repo standards: " + $std + "\n\nDiff (possibly truncated):\n" + $diff + "\n\nProduce: summary, risk flags, standard violations. Comment-only tone.") }
             ]
           }' > /tmp/body.json
-          curl -sS --fail-with-body -X POST \
+          if ! curl -sS --fail-with-body -X POST \
             "https://api.moonshot.ai/v1/chat/completions" \
             -H "Content-Type: application/json" \
             -H "Authorization: Bearer ${MOONSHOT_API_KEY}" \
-            -d @/tmp/body.json > /tmp/resp.json
+            -d @/tmp/body.json > /tmp/resp.json; then
+            echo "::error::API call failed, response body:"
+            cat /tmp/resp.json
+            exit 1
+          fi
           TEXT=$(jq -r '.choices[0].message.content // empty' /tmp/resp.json)
           if [ -z "$TEXT" ]; then echo "::error::empty model response:"; cat /tmp/resp.json; exit 1; fi
           DELIM="AI_DELIM_$(date +%s)"
